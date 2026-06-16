@@ -1,170 +1,143 @@
 /*
- * ESP32-S3 语音陪伴机器人 - 实验1: LCD屏幕测试
- * 开发板: Hiwonder Exploit S3 (ESP32-S3-WROOM-1U-N16R8)
- *
- * LCD: ST7789, 320x240, SPI接口
- * 背光: 通过 XL9555 I/O扩展器控制 (I2C地址0x20, 引脚14)
- *
- * 引脚配置 (参考xiaozhi项目):
- *   SPI: MOSI=GPIO47, SCK=GPIO21, CS=GPIO2, DC=GPIO3
- *   I2C: SDA=GPIO38, SCL=GPIO48 (连接XL9555)
+ * ESP32-S3 最底层测试 - 不用TFT_eSPI，直接用SPI发送数据
+ * 测试SPI引脚是否正常，LCD是否能响应
  */
 
 #include <Arduino.h>
 #include <SPI.h>
-#include <TFT_eSPI.h>
-#include <Wire.h>
 
-// XL9555 I/O扩展器配置
-#define XL9555_I2C_ADDR   0x20
-#define XL9555_SDA        38
-#define XL9555_SCL        48
-#define XL9555_BL_PIN     14  // 背光引脚
+#define LCD_CS   2
+#define LCD_DC   3
+#define LCD_SCK  21
+#define LCD_MOSI 47
 
-// XL9555 寄存器
-#define XL9555_INPUT_PORT0   0x00
-#define XL9555_INPUT_PORT1   0x01
-#define XL9555_OUTPUT_PORT0  0x02
-#define XL9555_OUTPUT_PORT1  0x03
-#define XL9555_INVERT_PORT0  0x04
-#define XL9555_INVERT_PORT1  0x05
-#define XL9555_CONFIG_PORT0  0x06
-#define XL9555_CONFIG_PORT1  0x07
-
-TFT_eSPI tft = TFT_eSPI();
-
-// 写XL9555寄存器
-void xl9555_write(uint8_t reg, uint8_t value) {
-    Wire.beginTransmission(XL9555_I2C_ADDR);
-    Wire.write(reg);
-    Wire.write(value);
-    Wire.endTransmission();
+// 发送命令到LCD
+void lcd_cmd(uint8_t cmd) {
+    digitalWrite(LCD_DC, LOW);   // DC=0 表示命令
+    digitalWrite(LCD_CS, LOW);
+    SPI.transfer(cmd);
+    digitalWrite(LCD_CS, HIGH);
 }
 
-// 读XL9555寄存器
-uint8_t xl9555_read(uint8_t reg) {
-    Wire.beginTransmission(XL9555_I2C_ADDR);
-    Wire.write(reg);
-    Wire.endTransmission(false);
-    Wire.requestFrom((uint8_t)XL9555_I2C_ADDR, (uint8_t)1);
-    return Wire.read();
+// 发送数据到LCD
+void lcd_data(uint8_t data) {
+    digitalWrite(LCD_DC, HIGH);  // DC=1 表示数据
+    digitalWrite(LCD_CS, LOW);
+    SPI.transfer(data);
+    digitalWrite(LCD_CS, HIGH);
 }
 
-// 初始化XL9555并开启背光
-void xl9555_init() {
-    Wire.begin(XL9555_SDA, XL9555_SCL, 400000);
-
-    // 测试I2C通信
-    Wire.beginTransmission(XL9555_I2C_ADDR);
-    if (Wire.endTransmission() == 0) {
-        Serial.println("XL9555 I2C设备找到!");
-    } else {
-        Serial.println("错误: XL9555 I2C设备未找到!");
-        return;
+// 发送多字节数据
+void lcd_data_multi(const uint8_t* data, int len) {
+    digitalWrite(LCD_DC, HIGH);
+    digitalWrite(LCD_CS, LOW);
+    for (int i = 0; i < len; i++) {
+        SPI.transfer(data[i]);
     }
+    digitalWrite(LCD_CS, HIGH);
+}
 
-    // 读取当前配置
-    uint8_t config1 = xl9555_read(XL9555_CONFIG_PORT1);
-    Serial.printf("XL9555 CONFIG_PORT1 原始值: 0x%02X\n", config1);
+// 填充全屏单色
+void lcd_fill(uint16_t color) {
+    // 设置窗口 320x240
+    lcd_cmd(0x2A); // Column address set
+    lcd_data(0x00); lcd_data(0x00); // Start col = 0
+    lcd_data(0x01); lcd_data(0x3F); // End col = 319
 
-    // 设置pin14为输出 (config寄存器中: 0=输出, 1=输入)
-    // pin14 在 PORT1 (pin8-15 对应 PORT1 的 bit0-7)
-    // pin14 对应 PORT1 的 bit6
-    config1 &= ~(1 << 6);  // 清除bit6，设为输出
-    xl9555_write(XL9555_CONFIG_PORT1, config1);
+    lcd_cmd(0x2B); // Row address set
+    lcd_data(0x00); lcd_data(0x00); // Start row = 0
+    lcd_data(0x00); lcd_data(0xEF); // End row = 239
 
-    // 读取当前输出状态
-    uint8_t output1 = xl9555_read(XL9555_OUTPUT_PORT1);
-    Serial.printf("XL9555 OUTPUT_PORT1 原始值: 0x%02X\n", output1);
+    lcd_cmd(0x2C); // Memory write
 
-    // 设置pin14为高电平 (开启背光)
-    output1 |= (1 << 6);  // 设置bit6
-    xl9555_write(XL9555_OUTPUT_PORT1, output1);
+    uint8_t hi = color >> 8;
+    uint8_t lo = color & 0xFF;
 
-    // 验证
-    uint8_t verify = xl9555_read(XL9555_OUTPUT_PORT1);
-    Serial.printf("XL9555 OUTPUT_PORT1 写入后: 0x%02X\n", verify);
+    digitalWrite(LCD_DC, HIGH);
+    digitalWrite(LCD_CS, LOW);
+    for (int i = 0; i < 320 * 240; i++) {
+        SPI.transfer(hi);
+        SPI.transfer(lo);
+    }
+    digitalWrite(LCD_CS, HIGH);
+}
 
-    // 同时开启音频放大器 (pin15, PORT1 bit7)
-    output1 |= (1 << 7);
-    xl9555_write(XL9555_OUTPUT_PORT1, output1);
+// ST7789 初始化序列
+void lcd_init() {
+    Serial.println("  硬件复位...");
+    // 没有RST引脚，用软件复位
+    lcd_cmd(0x01); // Software reset
+    delay(150);
 
-    Serial.println("XL9555 背光已开启");
+    Serial.println("  发送初始化命令...");
+    lcd_cmd(0x11); // Sleep out
+    delay(120);
+
+    lcd_cmd(0x36); // Memory access control
+    lcd_data(0x70); // 横屏 RGB
+
+    lcd_cmd(0x3A); // Pixel format
+    lcd_data(0x55); // 16-bit RGB565
+
+    lcd_cmd(0x21); // Display inversion on (ST7789需要)
+    lcd_cmd(0x29); // Display on
+    delay(50);
+
+    Serial.println("  ✅ LCD初始化完成");
 }
 
 void setup() {
     Serial.begin(115200);
-    delay(1000);
+    delay(500);
+
     Serial.println("\n========================================");
-    Serial.println("ESP32-S3 LCD屏幕测试 - 实验1");
-    Serial.println("开发板: Hiwonder Exploit S3");
+    Serial.println("ESP32-S3 SPI底层测试 (不用TFT_eSPI)");
     Serial.println("========================================");
 
-    // 初始化XL9555并开启背光
-    Serial.println("\n[步骤1] 初始化XL9555 I/O扩展器...");
-    xl9555_init();
+    // 初始化引脚
+    Serial.println("\n[步骤1] 初始化SPI引脚...");
+    pinMode(LCD_CS, OUTPUT);
+    pinMode(LCD_DC, OUTPUT);
+    digitalWrite(LCD_CS, HIGH);
+    digitalWrite(LCD_DC, HIGH);
+    Serial.printf("  CS=GPIO%d, DC=GPIO%d, SCK=GPIO%d, MOSI=GPIO%d\n",
+                  LCD_CS, LCD_DC, LCD_SCK, LCD_MOSI);
+
+    // 初始化SPI
+    Serial.println("\n[步骤2] 初始化SPI总线...");
+    SPI.begin(LCD_SCK, -1, LCD_MOSI, LCD_CS); // SCK, MISO(-1), MOSI, CS
+    SPI.setFrequency(40000000); // 40MHz
+    SPI.setDataMode(SPI_MODE0);
+    Serial.println("  ✅ SPI初始化完成");
 
     // 初始化LCD
-    Serial.println("\n[步骤2] 初始化ST7789 LCD...");
-    tft.init();
-    tft.setRotation(1);  // 横屏 320x240
-    Serial.printf("LCD尺寸: %d x %d\n", tft.width(), tft.height());
+    Serial.println("\n[步骤3] 初始化ST7789 LCD...");
+    lcd_init();
 
-    // 测试1: 红色全屏
-    Serial.println("\n[步骤3] 显示测试图案...");
-    Serial.println("  -> 红色全屏");
-    tft.fillScreen(TFT_RED);
+    // 测试颜色
+    Serial.println("\n[步骤4] 颜色测试...");
+    Serial.println("  红色...");
+    lcd_fill(0xF800); // 红色
     delay(1000);
 
-    // 测试2: 绿色全屏
-    Serial.println("  -> 绿色全屏");
-    tft.fillScreen(TFT_GREEN);
+    Serial.println("  绿色...");
+    lcd_fill(0x07E0); // 绿色
     delay(1000);
 
-    // 测试3: 蓝色全屏
-    Serial.println("  -> 蓝色全屏");
-    tft.fillScreen(TFT_BLUE);
+    Serial.println("  蓝色...");
+    lcd_fill(0x001F); // 蓝色
     delay(1000);
 
-    // 测试4: 黑色全屏 + 白色文字
-    Serial.println("  -> 文字显示测试");
-    tft.fillScreen(TFT_BLACK);
-    tft.setTextColor(TFT_WHITE, TFT_BLACK);
-    tft.setTextSize(3);
-    tft.setCursor(20, 30);
-    tft.println("ESP32-S3");
-    tft.setCursor(20, 70);
-    tft.println("LCD Test OK!");
-
-    tft.setTextSize(2);
-    tft.setTextColor(TFT_YELLOW, TFT_BLACK);
-    tft.setCursor(20, 120);
-    tft.println("ST7789 320x240");
-
-    tft.setTextColor(TFT_CYAN, TFT_BLACK);
-    tft.setCursor(20, 150);
-    tft.printf("Rotation: %d", tft.getRotation());
-
-    // 绘制彩色矩形
-    tft.fillRect(20, 180, 60, 40, TFT_RED);
-    tft.fillRect(90, 180, 60, 40, TFT_GREEN);
-    tft.fillRect(160, 180, 60, 40, TFT_BLUE);
-    tft.fillRect(230, 180, 60, 40, TFT_YELLOW);
+    Serial.println("  白色...");
+    lcd_fill(0xFFFF); // 白色
+    delay(1000);
 
     Serial.println("\n========================================");
-    Serial.println("LCD测试完成! 屏幕应显示彩色图案和文字");
+    Serial.println("✅ 全部测试完成!");
     Serial.println("========================================");
 }
 
 void loop() {
-    // 每秒更新计数，证明程序在运行
-    static uint32_t count = 0;
-    count++;
-
-    tft.setTextColor(TFT_WHITE, TFT_BLACK);
-    tft.setTextSize(2);
-    tft.setCursor(20, 200);
-    tft.printf("Loop: %lu", count);
-
+    // 什么都不做
     delay(1000);
 }
