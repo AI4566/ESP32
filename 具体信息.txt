@@ -1,0 +1,308 @@
+综合硬件技术文档（ESP32-S3 模组 + GC2145 摄像头 + ESP32-S3 开发板）
+文档说明
+本文档整合ESP32-S3-WROOM-1/1U 模组技术规格书、GC2145 CMOS 图像传感器手册、ESP32-S3 开发板原理图资料三大板块内容，涵盖硬件参数、管脚定义、电气特性、接口协议、电路设计、应用场景等完整信息，版本及版权归属对应原始文档。
+第一部分 ESP32-S3-WROOM-1 & ESP32-S3-WROOM-1U 技术规格书（V1.3）
+一、模组基础概述
+1. 产品简介
+ESP32-S3-WROOM-1、ESP32-S3-WROOM-1U 是乐鑫推出的通用型2.4GHz Wi-Fi + 蓝牙 5 (LE) MCU 模组，内置 ESP32-S3 系列芯片，集成神经网络运算与信号处理能力，主打 AIoT 场景。两款模组核心功能一致，仅天线方案不同：
+ESP32-S3-WROOM-1：板载 PCB 天线
+ESP32-S3-WROOM-1U：外置天线连接器（兼容 U.FL、MHF I、AMC 等连接器）
+文档官网链接：https://www.espressif.com/documentation/esp32-s3-wroom-1_wroom-1u_datasheet_cn.pdf
+版权：© 2023 乐鑫信息科技
+2. 核心特性
+（1）主控与存储
+处理器：Xtensa® 双核 32 位 LX7 微处理器，支持单精度浮点运算，最高主频240 MHz
+片内存储：384 KB ROM、512 KB SRAM、16 KB RTC SRAM
+扩展存储：Flash 最大 16 MB（Quad SPI），PSRAM 最大 16 MB（Octal SPI）
+存储寿命：Flash 支持至少 10 万次擦写，数据保存时长≥20 年
+（2）Wi-Fi 参数（IEEE 802.11 b/g/n）
+工作频段：2412 ~ 2484 MHz
+传输速率：802.11n 模式最高 150 Mbps（40MHz 频宽）
+功能特性：支持 TX/RX A-MPDU、A-MSDU 帧聚合，0.4 μs 保护间隔
+（3）蓝牙参数（Bluetooth 5 LE）
+支持协议：Bluetooth 5、Bluetooth mesh
+传输速率：125 Kbps / 500 Kbps / 1 Mbps / 2 Mbps
+扩展功能：广播扩展、多广播集、信道选择算法；Wi-Fi 与蓝牙共用天线，支持共存
+（4）外设资源
+模组最多引出 36 个 GPIO，集成全品类外设：SPI、LCD 接口、Camera 摄像头接口、UART、I2C、I2S、红外遥控、脉冲计数器、LED PWM、全速 USB 2.0 OTG、USB Serial/JTAG、MCPWM、SDIO 主机、GDMA、TWAI（兼容 ISO 11898-1）、ADC、触摸传感器、片上温度传感器、定时器、看门狗。
+（5）集成器件
+内置 40 MHz 高精度晶振
+供电电压：3.0 ~ 3.6 V（典型 3.3 V）
+（6）工作温度（分版本）
+65℃版：-40 ~ 65 ℃
+85℃版：-40 ~ 85 ℃
+105℃版（仅 H4 型号）：-40 ~ 105 ℃
+补充：内置 Octal SPI PSRAM（R8/R16V）的模组，开启 ECC 功能后最高温度可提升至 85℃，PSRAM 容量缩减 1/16。
+（7）认证与测试
+环保认证：RoHS、REACH
+可靠性测试：HTOL、HTSL、uHAST、TCT、ESD
+3. 全型号参数对照表
+表 1 ESP32-S3-WROOM-1 系列型号
+表格
+订购代码	Flash	PSRAM	工作温度 (℃)	模组尺寸 (mm)
+ESP32-S3-WROOM-1-N4	4 MB(Quad SPI)	无	-40 ~ 85	18.0×25.5×3.1
+ESP32-S3-WROOM-1-N8	8 MB(Quad SPI)	无	-40 ~ 85	同上
+ESP32-S3-WROOM-1-N16	16 MB(Quad SPI)	无	-40 ~ 85	同上
+ESP32-S3-WROOM-1-H4	4 MB(Quad SPI)	无	-40 ~ 105	同上
+ESP32-S3-WROOM-1-N4R2	4 MB(Quad SPI)	2 MB(Quad SPI)	-40 ~ 85	同上
+ESP32-S3-WROOM-1-N8R2	8 MB(Quad SPI)	2 MB(Quad SPI)	-40 ~ 85	同上
+ESP32-S3-WROOM-1-N16R2	16 MB(Quad SPI)	2 MB(Quad SPI)	-40 ~ 85	同上
+ESP32-S3-WROOM-1-N4R8	4 MB(Quad SPI)	8 MB(Octal SPI)	-40 ~ 65	同上
+ESP32-S3-WROOM-1-N8R8	8 MB(Quad SPI)	8 MB(Octal SPI)	-40 ~ 65	同上
+ESP32-S3-WROOM-1-N16R8	16 MB(Quad SPI)	8 MB(Octal SPI)	-40 ~ 65	同上
+ESP32-S3-WROOM-1-N16R16V	16 MB(Quad SPI)	16 MB(Octal SPI)	-40 ~ 65	同上
+表 2 ESP32-S3-WROOM-1U 系列型号
+表格
+订购代码	Flash	PSRAM	工作温度 (℃)	模组尺寸 (mm)
+ESP32-S3-WROOM-1U-N4	4 MB(Quad SPI)	无	-40 ~ 85	18.0×19.2×3.2
+ESP32-S3-WROOM-1U-N8	8 MB(Quad SPI)	无	-40 ~ 85	同上
+ESP32-S3-WROOM-1U-N16	16 MB(Quad SPI)	无	-40 ~ 85	同上
+ESP32-S3-WROOM-1U-H4	4 MB(Quad SPI)	无	-40 ~ 105	同上
+ESP32-S3-WROOM-1U-N4R2	4 MB(Quad SPI)	2 MB(Quad SPI)	-40 ~ 85	同上
+ESP32-S3-WROOM-1U-N8R2	8 MB(Quad SPI)	2 MB(Quad SPI)	-40 ~ 85	同上
+ESP32-S3-WROOM-1U-N16R2	16 MB(Quad SPI)	2 MB(Quad SPI)	-40 ~ 85	同上
+ESP32-S3-WROOM-1U-N4R8	4 MB(Quad SPI)	8 MB(Octal SPI)	-40 ~ 65	同上
+ESP32-S3-WROOM-1U-N8R8	8 MB(Quad SPI)	8 MB(Octal SPI)	-40 ~ 65	同上
+ESP32-S3-WROOM-1U-N16R8	16 MB(Quad SPI)	8 MB(Octal SPI)	-40 ~ 65	同上
+ESP32-S3-WROOM-1U-N16R16V	16 MB(Quad SPI)	16 MB(Octal SPI)	-40 ~ 65	同上
+特殊说明
+N16R16V 型号 VDD_SPI 电压固定为 1.8 V，IO47/IO48 工作电压同步为 1.8 V；
+默认 Flash 时钟 80 MHz，可定制 120 MHz 及自动暂停功能；
+集成 Octal SPI PSRAM 的模组，IO35/IO36/IO37 被内部占用，无法作为普通 GPIO 使用。
+4. 典型应用场景
+通用 IoT 传感器、智慧楼宇、工业自动化、摄像头视频传输、智慧农业、OTT 机顶盒、音频设备、USB 设备、医疗看护、语音 / 图像识别、可穿戴设备、Wi-Fi 玩具、蓝牙 Mesh 网络、智能家居、零售餐饮设备。
+二、管脚定义（共 41 个管脚）
+1. 管脚基础说明
+管脚类型：P（电源 / 地）、I（输入）、O（输出）、I/O/T（输入 / 输出 / 高阻）
+Strapping 管脚：上电 / 复位时配置启动模式、VDD_SPI 电压，复位后复用为普通 GPIO
+2. 核心管脚功能简表
+表格
+管脚序号	名称	类型	核心功能
+1、40	GND	P	接地
+2	3V3	P	主供电（3.0~3.6V）
+3	EN	I	芯片使能（高电平开启，禁止浮空）
+4~7	IO4~IO7	I/O/T	GPIO、触摸传感器、ADC1
+8	IO15	I/O/T	GPIO、U0RTS、ADC2、32K 晶振
+10~11	IO17~IO18	I/O/T	GPIO、U1 收发、ADC2
+12	IO8	I/O/T	GPIO、触摸传感器、ADC1
+13~14	IO19~IO20	I/O/T	GPIO、USB_D-/USB_D+、ADC2
+15	IO3	I/O/T	GPIO、触摸传感器、ADC1、JTAG 选择脚
+16	IO46	I/O/T	Strapping 脚（启动模式、日志打印）
+17~22	IO9~IO14	I/O/T	GPIO、触摸传感器、ADC1、SPI 信号
+24~25	IO47~IO48	I/O/T	差分时钟信号（1.8V 域，R16V 专用）
+26	IO45	I/O/T	Strapping 脚（VDD_SPI 电压配置）
+27	IO0	I/O/T	Strapping 脚（启动模式，内部上拉）
+28~30	IO35~IO37	I/O/T	SPI 信号（PSRAM 模组内部占用）
+31~34	IO38~IO41	I/O/T	GPIO、JTAG 标准管脚
+35	IO42	I/O/T	GPIO、JTAG MTMS
+36	RXD0	I/O/T	UART0 接收、GPIO44
+37	TXD0	I/O/T	UART0 发送、GPIO43
+38~39	IO2~IO1	I/O/T	GPIO、触摸传感器、ADC1
+41	EPAD	P	散热地（建议焊接至主板 GND）
+3. Strapping 管脚配置
+（1）默认电平（复位采样）
+GPIO0：内部上拉，默认高电平 (1)
+GPIO45：内部下拉，默认低电平 (0)
+GPIO46：内部下拉，默认低电平 (0)
+GPIO3：浮空，外部电路强制电平
+（2）启动模式（GPIO0 + GPIO46）
+表格
+启动模式	GPIO0	GPIO46	说明
+SPI Boot（默认）	1	任意	从片外 Flash 启动
+Joint Download Boot	0	0	支持 UART/USB 下载程序
+（3）VDD_SPI 电压控制
+通过 eFuse 与 GPIO45 组合配置，可选 3.3 V / 1.8 V。
+（4）JTAG 信号源
+由 GPIO3 与 3 组 eFuse 配合，选择 USB-JTAG 或硬件 JTAG，也可关闭 JTAG 功能。
+三、电气特性
+1. 绝对最大额定值（超出易永久损坏）
+电源电压 (VDD33)：-0.3 V ~ 3.6 V
+存储温度：-40 ℃ ~ 105 ℃
+2. 推荐工作条件
+供电电压：3.0 V（最小）、3.3 V（典型）、3.6 V（最大）
+最小供电电流：0.5 A
+3. 直流电气特性（3.3 V、25 ℃环境）
+管脚电容：典型 2 pF
+高电平输入：≥0.75×VDD；低电平输入：≤0.25×VDD
+高电平输出：≥0.8×VDD；低电平输出：≤0.1×VDD
+驱动能力：拉电流典型 40 mA，灌电流典型 28 mA
+内部上下拉电阻：典型 45 kΩ
+4. 功耗参数
+（1）RF 活动模式（3.3V，25℃）
+Wi-Fi 发射 (TX)：802.11b@20.5dBm 峰值 355 mA；802.11n HT40 峰值 285 mA
+Wi-Fi 接收 (RX)：HT20 典型 95 mA，HT40 典型 97 mA
+（2）低功耗模式
+表格
+工作模式	功耗 (典型)	说明
+Modem-sleep（40MHz）	13.2 ~ 107.9 mA	按 CPU 负载、外设状态变化
+Light-sleep	240 μA	SPI 上拉，Wi-Fi/RTC 掉电
+Deep-sleep（RTC 上电）	7 ~ 8 μA	极低功耗待机
+芯片关闭 (EN 拉低)	1 μA	完全断电状态
+5. Wi-Fi 射频指标
+（1）发射功率（典型值）
+802.11b(1/11Mbps)：20.5 dBm
+802.11g(54Mbps)：18.0 dBm
+802.11n HT40 MCS7：17.0 dBm
+（2）接收灵敏度（典型）
+802.11b 1Mbps：-98.2 dBm
+802.11g 54Mbps：-76.2 dBm
+802.11n HT40 MCS7：-71.2 dBm
+6. 蓝牙 LE 射频指标
+工作频段：2402 ~ 2480 MHz
+发射功率范围：-24 ~ 20 dBm，功率步长 3 dB
+接收灵敏度：125Kbps (-103.5 dBm)、500Kbps (-100 dBm)、1Mbps (-96.5 dBm)、2Mbps (-92 dBm)
+四、结构与工艺要求
+1. 模组尺寸（单位：mm）
+ESP32-S3-WROOM-1：18.0±0.2 × 25.5±0.2 × 3.1±0.15
+ESP32-S3-WROOM-1U：18.0±0.2 × 19.2±0.2 × 3.2±0.15
+2. 外部天线（WROOM-1U）
+连接器兼容：广濑 U.FL、I-PEX MHF I、安费诺 AMC，阻抗 50 Ω。
+3. 产品存储与焊接
+存储条件：防潮袋环境＜40 ℃、90% RH；拆封后 168 小时内用完，否则需烘烤
+潮湿等级：MSL 3 级
+ESD 防护：人体模式 ±2000 V，器件模式 ±500 V
+回流焊：峰值温度 235~250 ℃，建议仅过一次回流焊
+禁止：避免超声波振动（易损坏内部晶振）
+五、电路设计参考
+EN 管脚：推荐 RC 延时电路（R=10kΩ，C=1μF），保证上电时序
+电源：输入端并联 22μF+0.1μF 滤波电容
+天线电路：WROOM-1U 射频链路做 50Ω 阻抗匹配
+外设：JTAG、UART、USB 等接口增加 ESD 保护器件
+六、修订历史
+表格
+版本	日期	更新内容
+v1.3	2023-11-24	新增 N16R16V 型号，更新原理图、尺寸、启动模式
+v1.2	2023-03-07	更新 Strapping 管脚、功耗、蓝牙参数
+v1.1	2022-07-22	优化型号表格
+v1.0	2022-04-21	初始正式版本
+第二部分 GC2145 CMOS 图像传感器手册（V1.0）
+一、传感器概述
+1. 产品简介
+GC2145 是1/5 英寸 UXGA 规格 200 万像素 CMOS 图像传感器，集成片上 ISP、10 位 ADC，支持多种图像输出格式，适用于手机摄像头、电脑摄像头、玩具、安防、工业视觉、视频会议等场景。
+文档版本：V1.0，发布时间：2013-12-01
+2. 核心特性
+光学规格：1/5 英寸光学格式，像素尺寸 1.75μm×1.75μm
+像素阵列：有效像素 1600 (H)×1200 (V)，总有源像素 1616 (H)×1232 (V)
+快门类型：电子卷帘快门
+输出接口：并行 DVP 接口、单 / 双通道 MIPI CSI-2 V1.0
+输出格式：Raw Bayer、RGB565、YCbCr 4:2:2
+片上 ISP：支持自动曝光 (AE)、自动白平衡 (AWB)、降噪、色彩校正、伽马校正、镜像翻转、窗口裁剪
+通信接口：标准两线 SCCB 总线（兼容 I2C）
+3. 供电参数
+表格
+电源域	电压范围	典型值
+AVDD（模拟 / 像素阵列）	2.7 ~ 3.0 V	2.8 V
+DVDD（数字内核）	1.7 ~ 1.9 V	1.8 V
+IOVDD（IO 接口）	1.7 ~ 3.0 V	1.8/2.8 V
+4. 工作环境
+工作温度：-20 ~ 70 ℃
+最佳成像温度：0 ~ 50 ℃
+最佳镜头主光线角度 (CRA)：25°
+二、管脚定义（CSP 封装）
+1. 主要信号管脚功能
+表格
+管脚名称	类型	功能描述
+AVDD	电源	模拟电路 / 像素阵列供电
+DVDD	电源	数字内核供电
+IOVDD	电源	IO 接口供电
+AGND/DGND	地	模拟地 / 数字地
+PWDN	输入	掉电控制（高电平休眠）
+RESETB	输入	复位（低电平有效）
+SBCL/SBDA	I/O	SCCB 总线时钟 / 数据（配置寄存器）
+MCLK	输入	主时钟输入
+VSYNC/HSYNC	输出	场同步 / 行同步信号
+PCLK	输出	像素时钟
+D[0]~D[7]	输出	并行图像数据总线
+MDP0/MDN0、MDP1/MDN1	输出	MIPI 差分数据对
+MCP/MCN	输出	MIPI 差分时钟对
+2. 封装尺寸（CSP）
+封装整体：4.33×3.72 mm
+球栅总数：35 个，球直径 0.30 mm
+三、通信与时序
+1. SCCB 总线（I2C 兼容）
+设备地址：写地址0x78，读地址0x79
+时钟频率：最大 400 KHz
+支持：单寄存器读写、连续寄存器读写
+2. 上电 / 下电时序
+上电顺序：DVDD → IOVDD → AVDD → MCLK → 解除 PWDN/RESET
+下电顺序：关闭 MCLK → 置位 PWDN/RESET → 依次切断 AVDD、IOVDD、DVDD
+3. 接口模式
+（1）并行 DVP 模式
+输出 VSYNC、HSYNC、PCLK 同步信号 + 8 位数据总线，支持帧 / 行参数寄存器配置。
+（2）MIPI 模式
+支持时钟通道低功耗模式、数据突发传输，所有时序参数可通过寄存器配置。
+四、寄存器概要
+GC2145 采用分页寄存器设计，核心功能寄存器分类：
+系统寄存器（0xF0~0xFE）：芯片 ID、PLL 时钟、复位、总线配置
+芯片 ID：0xF0=0x21，0xF1=0x55（设备识别）
+图像控制寄存器（P0 区）：窗口裁剪、分辨率、翻转、镜像、输出格式
+ISP 功能寄存器：伽马、降噪、锐化、色彩校正、镜头阴影校正
+曝光 / 白平衡（AEC/AWB）：自动曝光阈值、增益、白平衡参数
+MIPI 配置寄存器（P3 区）：通道使能、时序、FIFO、低功耗模式
+黑电平 / 增益寄存器：暗电流补偿、RGB 通道增益、全局增益
+关键输出格式配置（P0:0x84）
+可配置为 YCbCr420、RGB565、多种 Bayer 排布模式。
+五、光学参数
+像素排布：BG/GR 交替拜尔阵列
+光谱响应：覆盖可见光全波段（400~900 nm）
+邻角特性：画面边缘 CRA 最大 25.78°，适配常规镜头
+第三部分 ESP32-S3 开发板原理图（V1.1）
+一、开发板整体架构
+开发板基于 ESP32-S3 主控，集成电源、音频、摄像头、显示屏、传感器、存储、接口电路，型号：ESP32S Large Model Board，图纸日期：2025.12.15。
+二、模块分区与电路说明
+1. 电源系统
+输入电源：VBAT（7.4 V ~ 11.1 V 电池电压）
+电源转换：
+VBAT 降压至 5 V、3.3 V 为主控及外设供电
+独立 2.8 V 电源（专供 LCD 液晶屏）
+输出接口：外接 5 V、3.3 V 排针，用于外部设备供电
+状态：集成电源指示灯
+2. USB 电路
+USB2_D+/USB2_D-：USB 数据差分对，复用 USB-UART 功能、USB OTG
+配套滤波电容（100 nF），提升信号稳定性
+3. 音频模块（PJ-327F 音频座 + 功放）
+外设：麦克风 (MIC)、耳机 (EraPhone)、扬声器 (Speaker)
+功放电路：PA 芯片搭配 51K 电阻、100nF/1μF 滤波电容，支持静音 (MUTE)、旁路 (BYPASS) 控制
+音频信号：PA_IN（音频输入）、OUTP/OUTN（差分喇叭输出）
+4. 摄像头接口（Camera）
+接口类型：DVP 并行接口 + IIC 配置接口
+对接器件：适配 GC2145 等 DVP 摄像头模组
+配套：CAMERA_LED 摄像头补光灯控制
+5. 显示与触控（LCD+TP）
+LCD 屏：8 位并行数据接口（D0~D8）
+触摸屏 (TP)：IIC 总线 + 中断 (INT) 接口
+6. 传感器模块
+IMU 姿态传感器：IIC + 中断 (INT)
+EEPROM 存储芯片：IIC 总线
+环境传感器：ALS (环境光)、IR (红外)、PS (接近传感器)、TH (温湿度)，均为 IIC 接口
+电池检测：VBAT_ADC（ADC 采集电池电压）
+7. 存储与外设
+TF 卡：四线 SPI 接口
+蜂鸣器 (BEEP)：PWM 驱动
+编码器 / IIS 音频接口
+两路总线舵机接口（S_BUS）
+8. 扩展接口
+UART：两路串口，支持跳线切换 TXD0/RXD0
+IIC 总线：多路 IIC（SCL1/SDA1、SCL2/SDA2、SCL3/SDA3），可通过排针 / 跳线帽切换
+PWM 输出：4 路独立 PWM（PWM1~PWM4）
+IO 扩展芯片：IIC 接口 IO 扩展器，拓展 GPIO 数量
+按键 (KEY)、多路状态指示灯 (DS1/DS2/DS3)
+9. 电平转换电路
+采用SN74LVC1G125/SN74LVC1G126单向 / 双向电平转换芯片，用于不同电压域器件通信（3.3 V 与外设电平匹配）。
+三、GPIO 资源分配（核心对应）
+表格
+ESP32-S3 GPIO	外接功能
+GPIO6、GPIO7	IMU/IIC
+GPIO15、GPIO16、GPIO17、GPIO18	EEPROM、外设 IIC
+GPIO8	编码器 / IIS
+USB_DN、USB_DP	USB 差分信号
+GPIO1	总线舵机
+RXD0/TXD0	UART 串口
+IO0_0~IO0_7	IO 扩展器输出
+四、复位电路
+板载全局复位 (RST) 信号，统一为主控、外设提供复位功能。
+文档总结
+ESP32-S3-WROOM-1/1U：乐鑫旗舰 Wi-Fi + 蓝牙 AIoT 模组，算力、外设、低功耗能力均衡，适配摄像头、音频、传感器等外设，是本硬件方案的主控核心。
+GC2145：主流 200 万像素 DVP/MIPI 摄像头，接口、时序完全匹配 ESP32-S3 的 Camera 接口，可直接配套使用。
+ESP32-S3 开发板：完整硬件载体，整合电源、音视频、传感器、存储、扩展接口，基于上述两款器件可快速实现图像采集、AI 识别、物联网传输、音频交互等综合项目。
+整体方案适用于智能摄像头、语音音箱、物联网终端、工业视觉、教育开发等场景。
